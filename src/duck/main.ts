@@ -3,7 +3,8 @@ import type { DuckGesture, DuckSign, DuckView, Look } from '../shared/types.ts';
 import { Animator } from './animator.ts';
 import { Renderer } from './renderer.ts';
 import { TopStrip } from './top.ts';
-import { withSeasonal } from '../sprites/seasonal.ts';
+import { christmasActive, withChristmas, withSeasonal } from '../sprites/seasonal.ts';
+import { today } from '../shared/today.ts';
 
 // Ctrl + clique no Mac vira clique direito: não mostra o menu do navegador.
 window.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -45,11 +46,17 @@ async function start(): Promise<void> {
   relayout();
   window.addEventListener('resize', relayout);
   const animator = new Animator(new Renderer(duck), top);
-  // Acessório sazonal: aplicado aqui, com a data de hoje (reavaliado de tempos em tempos, para virar o dia).
+  // Acessório sazonal e tema de Natal: aplicados aqui, com a data de hoje (reavaliados para virar o dia).
   let rawLook = await api.getLook();
-  const applyLook = () => animator.setLook({ ...rawLook, accessories: withSeasonal(rawLook.accessories, rawLook.seasonal === true, new Date()) });
+  const applyLook = () => {
+    const date = today();
+    const christmas = rawLook.christmas === true;
+    const seasonal = withSeasonal(rawLook.accessories, rawLook.seasonal === true, date);
+    animator.setSnow(christmas && christmasActive(date));
+    animator.setLook({ ...rawLook, accessories: withChristmas(seasonal, christmas, date) });
+  };
   applyLook();
-  window.setInterval(applyLook, 30 * 60 * 1000);
+  window.setInterval(applyLook, 10 * 60 * 1000);
   animator.update(await api.getDuckView());
   await on<DuckView>(EV.duckView, (v) => animator.update(v));
   await on<Look>(EV.duckLook, (l) => { rawLook = l; applyLook(); });

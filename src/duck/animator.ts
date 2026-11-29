@@ -5,6 +5,7 @@ import { EFFECTS } from '../sprites/effects.ts';
 import { mouthToTopX } from '../sprites/overlay.ts';
 import { doubtState } from '../sprites/doubt.ts';
 import { screamState, shakeOffset } from '../sprites/scream.ts';
+import { SNOW_FPS } from '../sprites/snow.ts';
 import type { AnimName, EffectName } from '../sprites/types.ts';
 import type { Renderer } from './renderer.ts';
 import type { TopStrip } from './top.ts';
@@ -28,6 +29,7 @@ const DEFAULT_GESTURE_MS = 2500;
 export class Animator {
   private view: DuckView | null = null;
   private look: Look = DEFAULT_LOOK;
+  private snow = false;
   private frame = 0;
   private tick = 0;
   private timer: number | undefined;
@@ -57,6 +59,13 @@ export class Animator {
   setLook(look: Look): void {
     this.look = look;
     this.paint();
+  }
+
+  /** Neve do tema de Natal. */
+  setSnow(on: boolean): void {
+    if (this.snow === on) return;
+    this.snow = on;
+    this.restart();
   }
 
   update(view: DuckView): void {
@@ -136,6 +145,12 @@ export class Animator {
   }
 
   private fps(): number {
+    const base = this.baseFps();
+    // Com neve, um mínimo para ela cair sem engasgar.
+    return this.snow ? Math.max(base, SNOW_FPS) : base;
+  }
+
+  private baseFps(): number {
     const v = this.view!;
     if (this.screaming()) return SCREAM_FPS;
     const anim = animFor(v);
@@ -200,6 +215,7 @@ export class Animator {
     this.renderer.draw(skin, f, v.facing, closed, effectFrame, this.look, {
       gesture: this.gesturing,
       shake: screaming ? shakeOffset(this.tick) : undefined,
+      snowTick: this.snow ? Math.floor((performance.now() * SNOW_FPS) / 1000) : undefined,
     });
     this.syncBalloon();
   }

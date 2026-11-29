@@ -14,6 +14,38 @@ export const CRUMB_PALETTE: Readonly<Record<string, string>> = { o: '#7a4a1e', b
 export const CRUMB_W = 8;
 export const CRUMB_H = 6;
 
+export interface CrumbArt {
+  grid: readonly string[];
+  palette: Readonly<Record<string, string>>;
+  /** Cores dos farelos. */
+  crumbs: readonly string[];
+}
+
+export const BREAD: CrumbArt = {
+  grid: CRUMB_GRID,
+  palette: CRUMB_PALETTE,
+  crumbs: [CRUMB_PALETTE.b!, CRUMB_PALETTE.l!, CRUMB_PALETTE.o!],
+};
+
+/** Biscoito de gengibre 10x11 do Natal: 'o' contorno, 'b' massa, 'g' glacê, 'e' olhos, 'r' botões. */
+export const COOKIE: CrumbArt = {
+  grid: [
+    '...oooo...',
+    '..obbbbo..',
+    '..obebeo..',
+    '..obggbo..',
+    'oooobboooo',
+    'ogbbbrbbgo',
+    'ooobbbbooo',
+    '..obbrbo..',
+    '.obbbbbbo.',
+    '.ogboobgo.',
+    '.ooo..ooo.',
+  ],
+  palette: { o: '#6b3a16', b: '#c47a36', g: '#ffffff', e: '#2a1608', r: '#e0343a' },
+  crumbs: ['#c47a36', '#ffffff', '#6b3a16'],
+};
+
 /** Duração da animação de comer (a janela fecha logo depois, em crumb.rs). */
 export const EAT_MS = 800;
 /** A migalha some em 3 mordidas: escala restante em cada fatia do tempo. */
@@ -37,8 +69,7 @@ export interface Particle {
 }
 
 /** Farelinhos que pulam para cima e para os lados. `rnd` devolve [0, 1). */
-export function burst(rnd: () => number, n = 9): Particle[] {
-  const colors = [CRUMB_PALETTE.b!, CRUMB_PALETTE.l!, CRUMB_PALETTE.o!];
+export function burst(rnd: () => number, n = 9, colors: readonly string[] = BREAD.crumbs): Particle[] {
   return Array.from({ length: n }, (_, i) => ({
     x: CRUMB_W / 2,
     y: CRUMB_H / 2,

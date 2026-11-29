@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { burst, crumbScale, CRUMB_GRID, CRUMB_H, CRUMB_PALETTE, CRUMB_W, EAT_MS, particleAt } from './art.ts';
+import { burst, COOKIE, crumbScale, CRUMB_GRID, CRUMB_H, CRUMB_PALETTE, CRUMB_W, EAT_MS, particleAt } from './art.ts';
 
 describe('migalha', () => {
   it('a arte tem o tamanho certo e só usa cores da paleta', () => {
@@ -8,6 +8,15 @@ describe('migalha', () => {
       expect(row).toHaveLength(CRUMB_W);
       for (const c of row) if (c !== '.') expect(CRUMB_PALETTE[c], c).toBeTruthy();
     }
+  });
+
+  it('o biscoito de Natal cabe na janela e só usa cores da paleta', () => {
+    for (const row of COOKIE.grid) {
+      expect(row).toHaveLength(10);
+      for (const c of row) if (c !== '.') expect(COOKIE.palette[c], c).toBeTruthy();
+    }
+    // a janela tem 48 px e cada pixel de arte 4 px
+    expect(COOKIE.grid.length).toBeLessThanOrEqual(12);
   });
 
   it('a migalha encolhe em mordidas até sumir', () => {

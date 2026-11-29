@@ -62,6 +62,7 @@ pub fn run() {
             commands::focus_toggle,
             commands::set_dance_on_music,
             commands::set_seasonal_accessories,
+            commands::set_christmas_theme,
             commands::set_speech,
             commands::speech_test,
             commands::check_update,

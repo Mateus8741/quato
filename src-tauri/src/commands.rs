@@ -97,6 +97,11 @@ pub async fn set_seasonal_accessories(app: AppHandle, enabled: bool) {
 }
 
 #[tauri::command]
+pub async fn set_christmas_theme(app: AppHandle, enabled: bool) {
+    actions::set_christmas_theme(&app, enabled);
+}
+
+#[tauri::command]
 pub async fn set_free_roam(app: AppHandle, enabled: bool) {
     actions::set_free_roam(&app, enabled);
 }

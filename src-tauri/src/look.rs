@@ -6,7 +6,7 @@ pub const DEFAULT_COLOR: &str = "amarelo";
 pub const COLORS: [&str; 15] = ["amarelo", "laranja", "branco", "cinza", "creme", "rosa", "menta", "azul", "marrom", "lavanda", "preto", "vermelho", "verde", "roxo", "turquesa"];
 
 /// (id, espaço). No máximo um acessório por espaço.
-pub const ACCESSORIES: [(&str, &str); 22] = [
+pub const ACCESSORIES: [(&str, &str); 25] = [
     ("peruca-ruiva", "cabeca"),
     ("peruca-curta", "cabeca"),
     ("chapeu-festa", "cabeca"),
@@ -17,6 +17,9 @@ pub const ACCESSORIES: [(&str, &str); 22] = [
     ("oculos", "rosto"),
     ("oculos-escuros", "rosto"),
     ("gorro-natal", "cabeca"),
+    ("chifres-rena", "cabeca"),
+    ("cachecol", "pescoco"),
+    ("nariz-rena", "nariz"),
     ("chapeu-bruxa", "cabeca"),
     ("chapeu-pirata", "cabeca"),
     ("tapa-olho", "rosto"),
@@ -91,6 +94,28 @@ mod tests {
         assert_eq!(sanitize_accessories(&v(&["varinha", "arminha"])), v(&["arminha"]));
         assert_eq!(sanitize_accessories(&v(&["arminha", "faca", "coroa"])), v(&["faca", "coroa"]));
         assert_eq!(sanitize_accessories(&v(&["arminha", "coroa"])), v(&["arminha", "coroa"]));
+    }
+
+    #[test]
+    fn christmas_accessories_have_their_slots() {
+        assert_eq!(slot("chifres-rena"), Some("cabeca"));
+        assert_eq!(slot("cachecol"), Some("pescoco"));
+        assert_eq!(slot("nariz-rena"), Some("nariz"));
+        // chifres disputam a cabeça; o cachecol disputa o pescoço com laço e capa
+        assert_eq!(sanitize_accessories(&v(&["gorro-natal", "chifres-rena"])), v(&["chifres-rena"]));
+        assert_eq!(sanitize_accessories(&v(&["laco", "cachecol"])), v(&["cachecol"]));
+        assert_eq!(sanitize_accessories(&v(&["cachecol", "capa"])), v(&["capa"]));
+        // o nariz é um espaço próprio: combina com cabeça, rosto e pescoço
+        let all = v(&["chifres-rena", "oculos", "cachecol", "nariz-rena"]);
+        assert_eq!(sanitize_accessories(&all), all);
+    }
+
+    #[test]
+    fn ids_are_unique() {
+        let mut ids: Vec<&str> = ACCESSORIES.iter().map(|(a, _)| *a).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), ACCESSORIES.len());
     }
 
     #[test]

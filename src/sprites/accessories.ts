@@ -195,6 +195,44 @@ export const ACCESSORIES: readonly Accessory[] = [
     ],
   },
   {
+    // Duas galhadas abertas, presas numa tiarinha no alto da cabeça.
+    id: 'chifres-rena', label: 'Chifres de rena', layer: 'back', dx: -8, dy: -8,
+    palette: { B: '#8a5a2e', b: '#6a4120', L: '#b07c45' },
+    grid: [
+      'L.L.....L.L',
+      'B.B.....B.B',
+      'BBB.....BBB',
+      '.bB.....Bb.',
+      '..BB...BB..',
+      '...BB.BB...',
+      '...bbbbb...',
+    ],
+  },
+  {
+    // Cachecol listrado enrolado no pescoço, com uma ponta caindo na frente (mesmo espaço do laço).
+    id: 'cachecol', label: 'Cachecol', layer: 'front', dx: -7, dy: 6,
+    palette: { R: '#d62839', r: '#a31621', G: '#2f8f4e', g: '#1f6a38', W: '#ffffff' },
+    grid: [
+      'RRGGRRGGRR.',
+      'rrggrrggrrr',
+      '......GGg..',
+      '......RRr..',
+      '......GGg..',
+      '......W.W..',
+    ],
+  },
+  {
+    // Bolinha vermelha na ponta do bico.
+    id: 'nariz-rena', label: 'Nariz de rena', layer: 'front', dx: 4, dy: 1,
+    palette: { R: '#e3222c', r: '#a3121b', W: '#ffd9dc' },
+    grid: [
+      '.RR.',
+      'RWRr',
+      'RRRr',
+      '.rr.',
+    ],
+  },
+  {
     id: 'chapeu-bruxa', label: 'Chapéu de bruxa', layer: 'back', dx: -8, dy: -8,
     palette: { P: '#3b2a5a', p: '#2a1d42', B: '#f2a33a', Y: '#ffd23f' },
     grid: [

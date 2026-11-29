@@ -10,6 +10,9 @@ export const ACCESSORY_SLOTS: Readonly<Record<string, string>> = {
   'chapeu-seletor': 'cabeca',
   'chapeu-capivara': 'cabeca',
   'gorro-natal': 'cabeca',
+  'chifres-rena': 'cabeca',
+  'cachecol': 'pescoco',
+  'nariz-rena': 'nariz',
   'chapeu-bruxa': 'cabeca',
   'chapeu-pirata': 'cabeca',
   'oculos': 'rosto',
@@ -47,5 +50,23 @@ export function withSeasonal(accessories: readonly string[], enabled: boolean, d
   const slot = ACCESSORY_SLOTS[id];
   if (out.some((a) => ACCESSORY_SLOTS[a] === slot)) return out;
   out.push(id);
+  return out;
+}
+
+/** Período do tema de Natal: 1 a 26 de dezembro (dia local). */
+export function christmasActive(date: Date): boolean {
+  return date.getMonth() === 11 && date.getDate() <= 26;
+}
+
+/** Acessórios do tema de Natal, nos espaços que a pessoa deixou livres. */
+const CHRISTMAS_ACCESSORIES = ['gorro-natal', 'cachecol'] as const;
+
+export function withChristmas(accessories: readonly string[], enabled: boolean, date: Date): string[] {
+  const out = [...accessories];
+  if (!enabled || !christmasActive(date)) return out;
+  for (const id of CHRISTMAS_ACCESSORIES) {
+    const slot = ACCESSORY_SLOTS[id];
+    if (slot && !out.includes(id) && !out.some((a) => ACCESSORY_SLOTS[a] === slot)) out.push(id);
+  }
   return out;
 }

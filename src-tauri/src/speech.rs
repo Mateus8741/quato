@@ -6,6 +6,7 @@
 use crate::events::*;
 use crate::sim::mood::Mood;
 use crate::state::AppState;
+use chrono::{Datelike, NaiveDate};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -56,6 +57,62 @@ pub fn builtin(mood: Mood) -> &'static [&'static str] {
     }
 }
 
+/// Natal: valem o período todo (1 a 26/dez).
+const XMAS_ANY: &[&str] = &["Ho ho ho!", "Que cheirinho de Natal!", "Adoro luzinhas piscando!", "Biscoito de gengibre, oba!", "Está nevando por aqui!"];
+/// Natal: só antes da véspera (1 a 23/dez).
+const XMAS_BEFORE: &[&str] = &["Já fiz minha cartinha!", "Vamos montar a árvore?", "Fui bonzinho este ano!"];
+/// Natal: 24/dez.
+const XMAS_EVE: &[&str] = &["É véspera de Natal!", "Hoje tem ceia!", "O Papai Noel já vem!", "Guarda panetone pra mim?"];
+/// Natal: 25/dez.
+const XMAS_DAY: &[&str] = &["Feliz Natal!", "É Natal! É Natal!", "Abriu os presentes?", "Meu presente é você!", "Ho ho ho, feliz Natal!"];
+/// Natal: 26/dez.
+const XMAS_AFTER: &[&str] = &["Sobrou ceia?", "Que Natal gostoso!", "Ainda estou cheio da ceia.", "Já estou com saudade do Natal."];
+
+/// Período do tema de Natal: 1 a 26 de dezembro (mesma regra de `christmasActive` no TypeScript).
+pub fn christmas_active(date: NaiveDate) -> bool {
+    date.month() == 12 && date.day() <= 26
+}
+
+/// Contagem regressiva; `None` fora de 1 a 24/dez.
+pub fn countdown(date: NaiveDate) -> Option<String> {
+    if !christmas_active(date) {
+        return None;
+    }
+    match 25u32.checked_sub(date.day())? {
+        0 => None,
+        1 => Some("Falta 1 dia pro Natal!".to_string()),
+        n => Some(format!("Faltam {n} dias pro Natal!")),
+    }
+}
+
+/// Frases de Natal do dia; vazio com o tema desligado ou fora do período. 24 e 25 têm lista própria.
+pub fn christmas_phrases(theme_on: bool, date: NaiveDate) -> Vec<String> {
+    if !theme_on || !christmas_active(date) {
+        return vec![];
+    }
+    let lists: &[&[&str]] = match date.day() {
+        24 => &[XMAS_EVE],
+        25 => &[XMAS_DAY],
+        26 => &[XMAS_ANY, XMAS_AFTER],
+        _ => &[XMAS_ANY, XMAS_BEFORE],
+    };
+    countdown(date).into_iter().chain(lists.iter().flat_map(|l| l.iter()).map(|p| p.to_string())).collect()
+}
+
+/// Data no formato AAAA-MM-DD (o de `QUATO_DATE`).
+pub fn parse_date(text: &str) -> Option<NaiveDate> {
+    NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d").ok()
+}
+
+/// Hoje, no dia local. Em build de debug, `QUATO_DATE=AAAA-MM-DD` finge outro dia.
+fn today() -> NaiveDate {
+    #[cfg(debug_assertions)]
+    if let Some(d) = std::env::var("QUATO_DATE").ok().and_then(|s| parse_date(&s)) {
+        return d;
+    }
+    chrono::Local::now().date_naive()
+}
+
 /// Arruma a lista de frases do usuário: tira espaços sobrando, vazias, repetidas (sem diferenciar
 /// maiúsculas), corta no tamanho máximo e limita a quantidade.
 pub fn sanitize_extra(list: &[String]) -> Vec<String> {
@@ -75,12 +132,19 @@ pub fn sanitize_extra(list: &[String]) -> Vec<String> {
 }
 
 /// Escolhe a frase. `rng` devolve números em [0, 1). Com frases extras, metade das vezes sai uma
-/// delas (senão se perdiam no meio das prontas). Nunca repete a `last` se houver outra opção.
-pub fn pick<R: FnMut() -> f64>(mood: Mood, extra: &[String], last: Option<&str>, rng: &mut R) -> Option<String> {
+/// delas (senão se perdiam no meio das prontas). Com frases de Natal (`christmas_phrases`), elas
+/// ficam com metade do que não é da pessoa. Nunca repete a `last` se houver outra opção.
+pub fn pick<R: FnMut() -> f64>(mood: Mood, extra: &[String], christmas: &[String], last: Option<&str>, rng: &mut R) -> Option<String> {
     let base: Vec<&str> = builtin(mood).to_vec();
     let own: Vec<&str> = extra.iter().map(String::as_str).collect();
     let use_own = !own.is_empty() && (base.is_empty() || rng() < 0.5);
-    let mut pool = if use_own { own } else { base };
+    let mut pool = if use_own {
+        own
+    } else if !christmas.is_empty() && rng() < 0.5 {
+        christmas.iter().map(String::as_str).collect()
+    } else {
+        base
+    };
     if pool.len() > 1 {
         if let Some(l) = last {
             pool.retain(|p| *p != l);
@@ -154,14 +218,15 @@ fn sign_busy() -> bool {
 }
 
 fn say(app: &AppHandle) {
-    let (mood, extra) = {
+    let (mood, extra, theme_on) = {
         let st = app.state::<AppState>();
         let cfg = st.config.lock().unwrap();
-        (cfg.mood, cfg.speech.extra.clone())
+        (cfg.mood, cfg.speech.extra.clone(), cfg.christmas_theme)
     };
+    let christmas = christmas_phrases(theme_on, today());
     let mut rng = fastrand::Rng::new();
     let last = LAST.lock().unwrap().clone();
-    let Some(text) = pick(mood, &extra, last.as_deref(), &mut || rng.f64()) else { return };
+    let Some(text) = pick(mood, &extra, &christmas, last.as_deref(), &mut || rng.f64()) else { return };
     *LAST.lock().unwrap() = Some(text.clone());
     let _ = app.emit(EV_DUCK_SIGN, DuckSign { kind: SignKind::Speech, text, duration_ms: SPEECH_MS });
 }
@@ -221,30 +286,143 @@ mod tests {
         }
     }
 
+    fn assert_drawable(p: &str) {
+        assert!(p.chars().count() <= MAX_PHRASE_CHARS, "{p}");
+        assert!(p.chars().all(|c| c.is_alphanumeric() || " !?.,-:'".contains(c)), "caractere sem glifo em {p:?}");
+    }
+
     #[test]
     fn every_mood_has_phrases_the_font_can_draw() {
         for m in Mood::ALL {
             assert!(builtin(m).len() >= 5, "{m:?}");
             for p in builtin(m) {
-                assert!(p.chars().count() <= MAX_PHRASE_CHARS, "{p}");
-                assert!(p.chars().all(|c| c.is_alphanumeric() || " !?.,-:'".contains(c)), "caractere sem glifo em {p:?}");
+                assert_drawable(p);
             }
         }
+    }
+
+    fn day(y: i32, m: u32, d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
+    fn dec(d: u32) -> NaiveDate {
+        day(2026, 12, d)
+    }
+
+    #[test]
+    fn christmas_period_is_december_1_to_26() {
+        assert!(!christmas_active(day(2026, 11, 30)));
+        assert!(christmas_active(dec(1)));
+        assert!(christmas_active(dec(26)));
+        assert!(!christmas_active(dec(27)));
+        assert!(!christmas_active(day(2027, 1, 1)));
+        assert!(christmas_active(day(2027, 12, 10)), "vale todo ano");
+    }
+
+    #[test]
+    fn countdown_counts_days_to_the_25th() {
+        assert_eq!(countdown(dec(1)).as_deref(), Some("Faltam 24 dias pro Natal!"));
+        assert_eq!(countdown(dec(23)).as_deref(), Some("Faltam 2 dias pro Natal!"));
+        assert_eq!(countdown(dec(24)).as_deref(), Some("Falta 1 dia pro Natal!"));
+        for d in [day(2026, 11, 30), dec(25), dec(26), dec(27), day(2027, 1, 24)] {
+            assert_eq!(countdown(d), None, "{d}");
+        }
+    }
+
+    #[test]
+    fn every_christmas_phrase_fits_the_balloon_font() {
+        for d in 1..=26 {
+            let list = christmas_phrases(true, dec(d));
+            assert!(list.len() >= 4, "dia {d}");
+            for p in &list {
+                assert_drawable(p);
+            }
+            let mut unique = list.clone();
+            unique.sort();
+            unique.dedup();
+            assert_eq!(unique.len(), list.len(), "frase repetida no dia {d}");
+            // nenhuma frase de Natal se confunde com as dos humores
+            assert!(Mood::ALL.into_iter().all(|m| builtin(m).iter().all(|b| !list.iter().any(|p| p == b))));
+        }
+    }
+
+    #[test]
+    fn christmas_phrases_follow_theme_and_date() {
+        assert!(christmas_phrases(false, dec(10)).is_empty());
+        assert!(christmas_phrases(true, day(2026, 11, 30)).is_empty());
+        assert!(christmas_phrases(true, dec(27)).is_empty());
+        let early = christmas_phrases(true, dec(10));
+        assert!(early.iter().any(|p| p == "Faltam 15 dias pro Natal!"));
+        assert!(!early.iter().any(|p| p == "Feliz Natal!"));
+        // 24 e 25 têm frases próprias
+        let eve = christmas_phrases(true, dec(24));
+        assert!(eve.iter().any(|p| p == "Falta 1 dia pro Natal!"));
+        assert!(eve.iter().skip(1).all(|p| XMAS_EVE.contains(&p.as_str())));
+        let xmas = christmas_phrases(true, dec(25));
+        assert!(xmas.iter().all(|p| XMAS_DAY.contains(&p.as_str())));
+        let after = christmas_phrases(true, dec(26));
+        assert!(after.iter().any(|p| p == "Sobrou ceia?"));
+        assert!(!after.iter().any(|p| XMAS_BEFORE.contains(&p.as_str()) || p.starts_with("Falta")));
+    }
+
+    #[test]
+    fn christmas_takes_about_half_of_the_speech() {
+        let xmas = christmas_phrases(true, dec(25));
+        let p = pick(Mood::Feliz, &[], &xmas, None, &mut seq(vec![0.1, 0.0])).unwrap();
+        assert_eq!(p, xmas[0]);
+        let p = pick(Mood::Feliz, &[], &xmas, None, &mut seq(vec![0.7, 0.0])).unwrap();
+        assert_eq!(p, builtin(Mood::Feliz)[0]);
+    }
+
+    #[test]
+    fn christmas_does_not_take_from_the_users_phrases() {
+        let xmas = christmas_phrases(true, dec(25));
+        let extra = vec!["Minha frase".to_string()];
+        // as da pessoa continuam com a metade de sempre, decidida primeiro
+        assert_eq!(pick(Mood::Feliz, &extra, &xmas, None, &mut seq(vec![0.1, 0.0])).unwrap(), "Minha frase");
+        // a outra metade se divide entre Natal e humor
+        assert_eq!(pick(Mood::Feliz, &extra, &xmas, None, &mut seq(vec![0.7, 0.1, 0.0])).unwrap(), xmas[0]);
+        assert_eq!(pick(Mood::Feliz, &extra, &xmas, None, &mut seq(vec![0.7, 0.7, 0.0])).unwrap(), builtin(Mood::Feliz)[0]);
+        // com sorteio de verdade as proporções ficam perto de 50 / 25 / 25
+        let mut rng = fastrand::Rng::with_seed(7);
+        let (mut own, mut natal) = (0, 0);
+        for _ in 0..4000 {
+            let p = pick(Mood::Feliz, &extra, &xmas, None, &mut || rng.f64()).unwrap();
+            own += usize::from(p == "Minha frase");
+            natal += usize::from(xmas.contains(&p));
+        }
+        assert!((1850..2150).contains(&own), "{own}");
+        assert!((870..1130).contains(&natal), "{natal}");
+    }
+
+    #[test]
+    fn christmas_pick_avoids_repeating_the_last_phrase() {
+        let xmas = christmas_phrases(true, dec(24));
+        let p = pick(Mood::Feliz, &[], &xmas, Some(&xmas[0]), &mut seq(vec![0.0, 0.0])).unwrap();
+        assert_eq!(p, xmas[1]);
+    }
+
+    #[test]
+    fn fake_date_parses_only_valid_days() {
+        assert_eq!(parse_date("2026-12-24"), Some(dec(24)));
+        assert_eq!(parse_date("2026-13-01"), None);
+        assert_eq!(parse_date("24/12/2026"), None);
+        assert_eq!(parse_date(""), None);
     }
 
     #[test]
     fn pick_is_deterministic_with_injected_rng() {
         let n = builtin(Mood::Raiva).len();
-        assert_eq!(pick(Mood::Raiva, &[], None, &mut seq(vec![0.0])).unwrap(), builtin(Mood::Raiva)[0]);
-        assert_eq!(pick(Mood::Raiva, &[], None, &mut seq(vec![0.999])).unwrap(), builtin(Mood::Raiva)[n - 1]);
+        assert_eq!(pick(Mood::Raiva, &[], &[], None, &mut seq(vec![0.0])).unwrap(), builtin(Mood::Raiva)[0]);
+        assert_eq!(pick(Mood::Raiva, &[], &[], None, &mut seq(vec![0.999])).unwrap(), builtin(Mood::Raiva)[n - 1]);
         // sorteio 1.0 (fora do contrato) não estoura o índice
-        assert_eq!(pick(Mood::Raiva, &[], None, &mut seq(vec![1.0])).unwrap(), builtin(Mood::Raiva)[n - 1]);
+        assert_eq!(pick(Mood::Raiva, &[], &[], None, &mut seq(vec![1.0])).unwrap(), builtin(Mood::Raiva)[n - 1]);
     }
 
     #[test]
     fn pick_depends_on_mood() {
-        let a = pick(Mood::Feliz, &[], None, &mut seq(vec![0.0])).unwrap();
-        let b = pick(Mood::Triste, &[], None, &mut seq(vec![0.0])).unwrap();
+        let a = pick(Mood::Feliz, &[], &[], None, &mut seq(vec![0.0])).unwrap();
+        let b = pick(Mood::Triste, &[], &[], None, &mut seq(vec![0.0])).unwrap();
         assert!(builtin(Mood::Feliz).contains(&a.as_str()));
         assert!(builtin(Mood::Triste).contains(&b.as_str()));
         assert_ne!(a, b);
@@ -254,20 +432,20 @@ mod tests {
     fn extra_phrases_are_picked_about_half_the_time() {
         let extra = vec!["Minha frase".to_string()];
         // primeiro sorteio < 0.5 escolhe das extras
-        assert_eq!(pick(Mood::Feliz, &extra, None, &mut seq(vec![0.1, 0.9])).unwrap(), "Minha frase");
+        assert_eq!(pick(Mood::Feliz, &extra, &[], None, &mut seq(vec![0.1, 0.9])).unwrap(), "Minha frase");
         // >= 0.5 escolhe das prontas
-        let p = pick(Mood::Feliz, &extra, None, &mut seq(vec![0.7, 0.0])).unwrap();
+        let p = pick(Mood::Feliz, &extra, &[], None, &mut seq(vec![0.7, 0.0])).unwrap();
         assert_eq!(p, builtin(Mood::Feliz)[0]);
     }
 
     #[test]
     fn pick_avoids_repeating_the_last_phrase() {
         let first = builtin(Mood::Feliz)[0];
-        let p = pick(Mood::Feliz, &[], Some(first), &mut seq(vec![0.0])).unwrap();
+        let p = pick(Mood::Feliz, &[], &[], Some(first), &mut seq(vec![0.0])).unwrap();
         assert_ne!(p, first);
         // com uma frase só, repete mesmo assim
         let one = vec!["Só uma".to_string()];
-        assert_eq!(pick(Mood::Feliz, &one, Some("Só uma"), &mut seq(vec![0.0, 0.0])).unwrap(), "Só uma");
+        assert_eq!(pick(Mood::Feliz, &one, &[], Some("Só uma"), &mut seq(vec![0.0, 0.0])).unwrap(), "Só uma");
     }
 
     #[test]

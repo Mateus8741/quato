@@ -138,6 +138,20 @@ mod tests {
     }
 
     #[test]
+    fn christmas_theme_defaults_on_even_for_saved_configs() {
+        assert!(Config::default().christmas_theme);
+        // config salva antes do tema existir abre com ele ligado
+        let c = parse(r#"{"version":1,"mood":"raiva","seasonalAccessories":false}"#).unwrap();
+        assert!(c.christmas_theme);
+        assert!(!c.seasonal_accessories);
+        let c = parse(r#"{"christmasTheme":false}"#).unwrap();
+        assert!(!c.christmas_theme);
+        let text = serialize(&c);
+        assert!(text.contains("\"christmasTheme\": false"), "{text}");
+        assert!(!parse(&text).unwrap().christmas_theme);
+    }
+
+    #[test]
     fn dnd_defaults_on_and_autostart_off() {
         let c = parse(r#"{"mood":"raiva"}"#).unwrap();
         assert!(c.dnd);

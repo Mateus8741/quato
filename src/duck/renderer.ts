@@ -1,6 +1,7 @@
 import { composeRGBA } from '../sprites/compose.ts';
 import type { Facing, Look } from '../shared/types.ts';
 import { effectPixels } from '../sprites/effects.ts';
+import { snowPixels } from '../sprites/snow.ts';
 import { SIZE, type Frame, type MoodSkin } from '../sprites/types.ts';
 
 /** Tamanho na tela de 1 pixel de arte do pato (32x32 -> 128x128). */
@@ -9,6 +10,8 @@ export const DUCK_SCALE = 4;
 export interface DrawExtra {
   /** "Pena do meio" levantada. */
   gesture?: boolean;
+  /** Quadro da neve de Natal; sem ele não neva. */
+  snowTick?: number;
   /** Tremedeira, em pixels de arte (-1..1); aplicada como transform CSS no canvas. */
   shake?: { x: number; y: number };
 }
@@ -49,6 +52,14 @@ export class Renderer {
     for (const p of effectPixels(skin.effect, frame, facing, effectFrame, look.accessories.includes('faca-sangue'))) {
       ctx.fillStyle = p.color;
       ctx.fillRect(p.x, p.y, 1, 1);
+    }
+
+    // neve por cima de tudo (não espelha com o lado)
+    if (extra.snowTick !== undefined) {
+      for (const p of snowPixels(extra.snowTick)) {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, 1, 1);
+      }
     }
 
     const s = extra.shake ?? { x: 0, y: 0 };

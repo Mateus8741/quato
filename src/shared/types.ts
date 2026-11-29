@@ -49,6 +49,8 @@ export interface Config {
   notifiedAt?: number;
   /** Acessórios sazonais (Natal, Halloween, Ano Novo) quando o espaço está livre. */
   seasonalAccessories?: boolean;
+  /** Tema de Natal (gorro, cachecol, neve, biscoito e frases de 1 a 26/dez). Começa ligado. */
+  christmasTheme?: boolean;
   /** Modo "não perturbe": esconde o pato com app em tela cheia no monitor dele. */
   dnd: boolean;
   /** Abrir ao ligar o computador. */
@@ -83,6 +85,8 @@ export interface Look {
   accessories: string[];
   /** Acessórios sazonais ligados (quem desenha aplica a data). */
   seasonal?: boolean;
+  /** Tema de Natal ligado (quem desenha aplica a data: 1 a 26 de dezembro). */
+  christmas?: boolean;
 }
 
 export interface ShortcutStatus {

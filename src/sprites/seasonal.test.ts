@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ACCESSORIES } from './index.ts';
-import { ACCESSORY_SLOTS, seasonalAccessory, withSeasonal } from './seasonal.ts';
+import { ACCESSORY_SLOTS, christmasActive, seasonalAccessory, withChristmas, withSeasonal } from './seasonal.ts';
+import { wrapBalanced } from './font.ts';
+import { SPEECH_TEXT_W } from './overlay.ts';
 
 const day = (m: number, d: number) => new Date(2026, m - 1, d, 12);
 
@@ -51,6 +53,68 @@ describe('withSeasonal', () => {
     expect(withSeasonal(base, true, day(12, 25))).toEqual(['gorro-natal']);
     withSeasonal(base, true, day(12, 25));
     expect(base).toEqual(['gorro-natal']);
+  });
+});
+
+describe('christmasActive', () => {
+  it('vale de 1 a 26 de dezembro', () => {
+    expect(christmasActive(day(11, 30))).toBe(false);
+    expect(christmasActive(day(12, 1))).toBe(true);
+    expect(christmasActive(day(12, 26))).toBe(true);
+    expect(christmasActive(day(12, 27))).toBe(false);
+    expect(christmasActive(day(1, 1))).toBe(false);
+  });
+  it('usa o dia local, do primeiro ao último minuto', () => {
+    expect(christmasActive(new Date(2026, 10, 30, 23, 59))).toBe(false);
+    expect(christmasActive(new Date(2026, 11, 1, 0, 0))).toBe(true);
+    expect(christmasActive(new Date(2026, 11, 26, 23, 59))).toBe(true);
+    expect(christmasActive(new Date(2026, 11, 27, 0, 0))).toBe(false);
+  });
+});
+
+describe('withChristmas', () => {
+  const both = ['gorro-natal', 'cachecol'];
+  it('ligado e no período: gorro e cachecol', () => {
+    expect(withChristmas([], true, day(12, 1))).toEqual(both);
+    expect(withChristmas([], true, day(12, 26))).toEqual(both);
+    expect(withChristmas(['oculos'], true, day(12, 10))).toEqual(['oculos', ...both]);
+  });
+  it('fora do período não muda nada', () => {
+    expect(withChristmas(['oculos'], true, day(11, 30))).toEqual(['oculos']);
+    expect(withChristmas([], true, day(12, 27))).toEqual([]);
+  });
+  it('desligado não muda nada', () => {
+    expect(withChristmas([], false, day(12, 25))).toEqual([]);
+  });
+  it('a escolha da pessoa vence, espaço por espaço', () => {
+    expect(withChristmas(['coroa'], true, day(12, 25))).toEqual(['coroa', 'cachecol']);
+    expect(withChristmas(['laco'], true, day(12, 25))).toEqual(['laco', 'gorro-natal']);
+    expect(withChristmas(['chifres-rena', 'capa'], true, day(12, 25))).toEqual(['chifres-rena', 'capa']);
+    expect(withChristmas(['nariz-rena'], true, day(12, 25))).toEqual(['nariz-rena', ...both]);
+  });
+  it('não duplica nem altera a lista original', () => {
+    const base = ['cachecol', 'gorro-natal'];
+    expect(withChristmas(base, true, day(12, 25))).toEqual(['cachecol', 'gorro-natal']);
+    const empty: string[] = [];
+    withChristmas(empty, true, day(12, 25));
+    expect(empty).toEqual([]);
+  });
+  it('depois do acessório sazonal, não repete o gorro nem tira a escolha da pessoa', () => {
+    const date = day(12, 20);
+    expect(withChristmas(withSeasonal([], true, date), true, date)).toEqual(both);
+    expect(withChristmas(withSeasonal(['coroa'], true, date), true, date)).toEqual(['coroa', 'cachecol']);
+  });
+});
+
+describe('frases de Natal no balão (src-tauri/src/speech.rs)', () => {
+  const rust = readFileSync(new URL('../../src-tauri/src/speech.rs', import.meta.url), 'utf8');
+  const phrases = [...rust.matchAll(/const XMAS_\w+: &\[&str\] = &\[([^\]]*)\];/g)]
+    .flatMap((m) => [...m[1]!.matchAll(/"([^"]+)"/g)].map((x) => x[1]!));
+  const countdown = [...Array.from({ length: 22 }, (_, i) => `Faltam ${i + 2} dias pro Natal!`), 'Falta 1 dia pro Natal!'];
+
+  it('cabem inteiras em 2 linhas', () => {
+    expect(phrases.length).toBeGreaterThan(15);
+    for (const p of [...phrases, ...countdown]) expect(wrapBalanced(p, SPEECH_TEXT_W, 2).join(' '), p).toBe(p);
   });
 });
 

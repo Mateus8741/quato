@@ -202,6 +202,9 @@ pub struct Config {
     pub notified_at: u64,
     /// Acessórios sazonais (Natal, Halloween, Ano Novo) quando o espaço está livre. Começa desligado.
     pub seasonal_accessories: bool,
+    /// Tema de Natal (gorro, cachecol, neve, biscoito e frases) de 1 a 26/dez. Começa ligado,
+    /// inclusive em config salva antes de ele existir.
+    pub christmas_theme: bool,
     /// Modo "não perturbe": esconde o pato quando há app em tela cheia no monitor dele.
     pub dnd: bool,
     /// Abrir ao ligar o computador (espelha o estado real do sistema).
@@ -217,6 +220,9 @@ pub struct Look {
     /// Espelho de `Config::seasonal_accessories`; quem desenha aplica a data (src/sprites/seasonal.ts).
     #[serde(default)]
     pub seasonal: bool,
+    /// Espelho de `Config::christmas_theme`; a data também é aplicada por quem desenha.
+    #[serde(default)]
+    pub christmas: bool,
 }
 
 impl Default for Config {
@@ -240,6 +246,7 @@ impl Default for Config {
             notified_update: None,
             notified_at: 0,
             seasonal_accessories: false,
+            christmas_theme: true,
             dnd: true,
             launch_at_login: false,
         }
