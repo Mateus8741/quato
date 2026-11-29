@@ -15,6 +15,7 @@ import { SCREAM_MIN_GAP_MS, SCREAM_MAX_GAP_MS, SCREAM_DURATION_MS, SCREAM_TEXT, 
 import { DOUBT_MIN_GAP_MS, DOUBT_MAX_GAP_MS, DOUBT_DURATION_MS, doubtGap, doubtState } from '../src/sprites/doubt.ts';
 import { SIZE, type EffectName } from '../src/sprites/types.ts';
 import { encodePng, scaleNearest } from './png.ts';
+import { snowPixels } from '../src/sprites/snow.ts';
 
 const root = new URL('../', import.meta.url);
 const site = new URL('site/', root);
@@ -255,7 +256,7 @@ writeFileSync(new URL('favicon-64.png', site), encodePng(64, 64, scaleNearest(ne
   writeFileSync(new URL('apple-touch-icon.png', site), img.png());
 }
 
-// og-image 1200x630
+// og-image 1200x630 (no clima do Tema de Natal: céu frio, chão de neve e patos de gorro)
 const FONT: Record<string, string[]> = {
   A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
   C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
@@ -291,7 +292,7 @@ function text(img: Img, s: string, x: number, y: number, k: number, c: RGBA, sha
 {
   const W = 1200, H = 630;
   const img = new Img(W, H);
-  const top = hex('#7cc8ff'), mid = hex('#bfe6ff'), bot = hex('#ffe7a3');
+  const top = hex('#86bff0'), mid = hex('#c4e2fb'), bot = hex('#eef7ff');
   for (let y = 0; y < H; y++) {
     const t = y / (H - 1);
     const [a, b, u] = t < 0.6 ? [top, mid, t / 0.6] : [mid, bot, (t - 0.6) / 0.4];
@@ -305,19 +306,24 @@ function text(img: Img, s: string, x: number, y: number, k: number, c: RGBA, sha
     shape.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') img.rect(cx + i * k, cy + j * k, k, k, [255, 255, 255, 230]); });
   };
   cloud(60, 28, 9); cloud(860, 50, 8); cloud(480, 36, 6);
-  // chão de grama
-  img.rect(0, 540, W, 90, hex('#7ccf5a'));
-  img.rect(0, 540, W, 10, hex('#5fb043'));
-  for (let x = 0; x < W; x += 20) img.rect(x + ((x / 20) % 2) * 6, 530, 6, 10, hex('#5fb043'));
+  // chão de neve
+  img.rect(0, 540, W, 90, hex('#ffffff'));
+  img.rect(0, 540, W, 10, hex('#bdd6f2'));
+  for (let x = 0; x < W; x += 20) img.rect(x + ((x / 20) % 2) * 6, 530, 6, 10, hex('#ffffff'));
+  // flocos espalhados, com o mesmo desenho da neve do app (em blocos de 5 px)
+  for (let tile = 0; tile < 32; tile++) {
+    for (const p of snowPixels(tile * 11)) img.rect((tile % 8) * 160 + p.x * 5, Math.floor(tile / 4) * 66 + p.y * 3, 5, 5, hex(p.color));
+  }
   // texto
   text(img, 'QUATO', 72, 110, 20, hex('#3b2a18'), [0x3b, 0x2a, 0x18, 70]);
   text(img, 'O PATO', 76, 290, 9, hex('#ff5c8a'), [0x3b, 0x2a, 0x18, 60]);
   text(img, 'QUE MORA NA SUA TELA', 76, 390, 5, hex('#3b2a18'));
   text(img, 'MAC E WINDOWS', 76, 445, 4, hex('#3b6ea8'));
-  // pato grande com coroa, mais dois pequenos andando
-  img.blit(scaleNearest(duckPx('feliz', { color: 'amarelo', accessories: ['coroa', 'laco'] }), 32, 32, 13), 416, 416, 720, 150);
-  img.blit(scaleNearest(duckPx('feliz', { color: 'rosa', accessories: ['oculos-escuros'] }, 'walk', 1, 2), 32, 32, 4), 128, 128, 560, 425);
-  img.blit(scaleNearest(duckPx('sono', { color: 'azul', accessories: ['fones'] }, 'sleep', 0, 0), 32, 32, 4), 128, 128, 1060, 425);
+  // pato grande de Natal, mais dois pequenos andando
+  const natal = ['gorro-natal', 'cachecol'];
+  img.blit(scaleNearest(duckPx('feliz', { color: 'amarelo', accessories: natal }, 'idle', 0, 0), 32, 32, 13), 416, 416, 720, 150);
+  img.blit(scaleNearest(duckPx('feliz', { color: 'marrom', accessories: ['chifres-rena', 'nariz-rena', 'cachecol'] }, 'walk', 1, 2), 32, 32, 4), 128, 128, 560, 425);
+  img.blit(scaleNearest(duckPx('sono', { color: 'azul', accessories: natal }, 'sleep', 0, 0), 32, 32, 4), 128, 128, 1060, 425);
   writeFileSync(new URL('og-image.png', site), img.png());
 }
 
